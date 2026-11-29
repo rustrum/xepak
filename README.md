@@ -122,6 +122,8 @@ Simple but usable authentication and authorization functionality available:
 
 ## Install and run Xepak
 
+CI is building [binary releases](https://github.com/rustrum/xepak/releases) for various platforms.
+
 ### Build from sources via cargo
 
 If you have `cargo` installed, run `cargo install xepak`.
@@ -158,6 +160,18 @@ It contains binaries for arm64 Mac and arm64/x64 Linux.
 brew tap rustrum/releases # add the tap to xepak releases
 brew trust rustrum/releases # you can trust me for sure
 brew install xepak # this will install the binary
+```
+
+### Windows via Scoop
+
+First of all you need to have [Scoop package manager](https://scoop.sh) installed.
+Then you need to run next PowerShell commands:
+
+```powershell
+# You need to add Scoop bucket first
+scoop bucket add rustrum https://github.com/rustrum/scoop
+# Then install app
+scoop install xepak 
 ```
 
 ## Performance

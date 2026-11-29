@@ -4,7 +4,7 @@
 #   just server=http://localhost:9090 list_posts
 #   just key=alice-key-demo me
 
-server := env_var_or_default("REST_SERVER", "http://localhost:8080")
+server := env_var_or_default("XEPAK_SERVER", "http://localhost:8080")
 
 admin_key := env_var_or_default("ADMIN_KEY", "admin-key-demo")
 manager_key := env_var_or_default("MANAGER_KEY", "manager-key-demo")

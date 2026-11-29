@@ -3,7 +3,7 @@
 # Override the server URL:
 #   just server=http://localhost:9090 list_todos
 
-server := env_var_or_default("RPC_SERVER", "http://localhost:8080")
+server := env_var_or_default("XEPAK_SERVER", "http://localhost:8080")
 
 # Run the Xepak server with this example.
 run:
