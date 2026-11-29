@@ -2,5 +2,5 @@
 type = "sqlite"
 file = "db/xepak-rag.sqlite3"
 create_db = true
-wal = true
+journal_mode = "wal"
 migrations_dir = "migrations"

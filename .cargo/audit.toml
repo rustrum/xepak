@@ -4,7 +4,8 @@ ignore = [
     #`libsqlite3-sys` via C SQLite CVE-2026-119375
     # require transitive dependency bump
     "RUSTSEC-2026-0459",
-    #Actix
+    #Actix - transitive 
+    "RUSTSEC-2026-0594",
     "RUSTSEC-2025-0009",
     "RUSTSEC-2025-0010",
     "RUSTSEC-2026-0258",

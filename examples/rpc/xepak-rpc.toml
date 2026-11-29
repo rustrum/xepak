@@ -2,7 +2,7 @@
 type = "sqlite"
 file = "db/xepak-rpc.sqlite3"
 create_db = true
-wal = true
+journal_mode = "wal"
 migrations_dir = "migrations"
 
 # API keys for config-based authentication.

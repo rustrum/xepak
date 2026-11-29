@@ -46,8 +46,14 @@ type = "sqlite"                      # only supported type
 id = ""                              # datasource id; referenced by resource `data_source`
 file = "db/app.sqlite3"              # required; "" = shared in-memory DB; relative to config dir
 create_db = true                     # default false
-wal = true                           # default false
+journal_mode = "wal"                 # required for file DB; "delete"|"truncate"|"persist"|"memory"|"wal"|"off"
+synchronous = ""                     # sqlite synchronous mode: "off"|"normal"|"full"|"extra" ("" = enum default FULL)
 migrations_dir = "./migrations"      # default ./migrations; relative to config dir
+busy_timeout = 5000                  # busy timeout in ms (0 = default 5000)
+read_only = false                    # default false
+shared_cache = false                 # default false
+cache_size = -2048                   # SQLite cache_size: negative = KiB, positive = pages (0 = default -2048)
+max_connections = 10                 # default 10; pool size for this storage
 
 [registry]
 auth = [

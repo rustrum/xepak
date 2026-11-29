@@ -11,7 +11,7 @@ type = "sqlite"
 id = ""
 file = "db/xepak-rest.sqlite3"
 create_db = true
-wal = true
+journal_mode = "wal"
 migrations_dir = "migrations"
 
 # Custom registry values are readable from Lua via app:get_registry_value(...).

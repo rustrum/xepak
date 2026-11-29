@@ -29,9 +29,15 @@ pub async fn init_storage_connectors(
             StorageSettings::Sqlite {
                 id,
                 file,
-                wal,
                 migrations_dir,
                 create_db,
+                busy_timeout,
+                read_only,
+                shared_cache,
+                cache_size,
+                max_connections,
+                synchronous,
+                journal_mode,
             } => {
                 let pool = if file.is_empty() {
                     let options = SqliteConnectOptions::from_str(
@@ -55,20 +61,55 @@ pub async fn init_storage_connectors(
                         db_file.to_str().unwrap_or_default()
                     );
 
-                    let options = SqliteConnectOptions::new()
+                    let mut options = SqliteConnectOptions::new()
                         .filename(db_file)
-                        .pragma("cache_size", "-100000")
-                        .create_if_missing(*create_db);
+                        .create_if_missing(*create_db)
+                        .read_only(*read_only)
+                        .shared_cache(*shared_cache);
 
-                    let options = if *wal {
-                        options
-                            .synchronous(sqlx::sqlite::SqliteSynchronous::Normal)
-                            .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+                    // `0` means "use default"; otherwise the raw pragma value is used
+                    // (negative = KiB, positive = number of pages).
+                    let cache_size = if *cache_size == 0 { -2048 } else { *cache_size };
+                    options = options.pragma("cache_size", cache_size.to_string());
+
+                    // `0` means "use default" of 5 seconds.
+                    let busy_timeout = if *busy_timeout == 0 {
+                        5000
                     } else {
-                        options
+                        *busy_timeout
+                    };
+                    options = options
+                        .busy_timeout(std::time::Duration::from_millis(u64::from(busy_timeout)));
+
+                    // Empty string means "use the SqliteSynchronous default" (FULL).
+                    // Otherwise the value is parsed by sqlx via `FromStr`.
+                    let synchronous = if synchronous.is_empty() {
+                        sqlx::sqlite::SqliteSynchronous::default()
+                    } else {
+                        sqlx::sqlite::SqliteSynchronous::from_str(synchronous).map_err(|e| {
+                            XepakError::Cfg(format!("Invalid `synchronous` value: {e}"))
+                        })?
                     };
 
-                    SqlitePool::connect_lazy_with(options)
+                    let options = options.synchronous(synchronous);
+
+                    // `journal_mode` is required for a file DB and must not be empty.
+                    // The value is parsed by sqlx via `FromStr`.
+                    if journal_mode.is_empty() {
+                        return Err(XepakError::Cfg(format!(
+                            "Storage \"{id}\": `journal_mode` must be set for a file DB"
+                        )));
+                    }
+                    let journal_mode = sqlx::sqlite::SqliteJournalMode::from_str(journal_mode)
+                        .map_err(|e| {
+                            XepakError::Cfg(format!("Invalid `journal_mode` value: {e}"))
+                        })?;
+
+                    let options = options.journal_mode(journal_mode);
+
+                    SqlitePoolOptions::new()
+                        .max_connections(*max_connections)
+                        .connect_lazy_with(options)
                 };
 
                 if !migrations_dir.is_empty() {
@@ -139,11 +180,50 @@ pub enum StorageSettings {
         file: String,
         #[serde(default)]
         create_db: bool,
+        /// SQLite journal mode, passed to SQLite's `journal_mode` pragma.
+        /// Required for a file DB; parsed by sqlx from this string, one of:
+        /// "delete", "truncate", "persist", "memory", "wal", "off".
+        /// Ignored for an in-memory DB.
         #[serde(default)]
-        wal: bool,
+        journal_mode: String,
         #[serde(default = "migrations_dir_default")]
         migrations_dir: String,
+        /// Busy timeout in milliseconds for the connection.
+        /// When the DB is locked by another connection the driver waits up to
+        /// this long before returning `SQLITE_BUSY` instead of failing immediately.
+        /// `0` (the default) means the default of 5 seconds (5000 ms) is used.
+        #[serde(default)]
+        busy_timeout: u16,
+        /// Synchronous commit mode, passed to SQLite's `synchronous` pragma.
+        /// Parsed by sqlx from this string; one of: "off", "normal", "full", "extra".
+        /// Empty string (the default) uses the [`SqliteSynchronous`] default (FULL).
+        #[serde(default)]
+        synchronous: String,
+        /// Open the database in read-only mode.
+        /// Writes will fail; useful for serving static/replicated data.
+        #[serde(default)]
+        read_only: bool,
+        /// Enable SQLite shared-cache mode.
+        /// A single page cache is shared across the connections of this process
+        /// instead of each connection having its own. Only meaningful in-process.
+        #[serde(default)]
+        shared_cache: bool,
+        /// Size of the per-connection page cache, passed to SQLite's `cache_size` pragma.
+        /// Negative value = size in KiB, positive value = number of pages.
+        /// `0` (the default) means the built-in default of `-2048` (2 MiB) is used.
+        /// Applied to every physical connection of the pool (per connection, not per pool).
+        #[serde(default)]
+        cache_size: i32,
+        /// Maximum number of connections in the pool.
+        /// Controls how many physical connections (and, unless `shared_cache` is on,
+        /// how many page caches) may be opened for this storage.
+        #[serde(default = "max_connections_default")]
+        max_connections: u32,
     },
+}
+
+fn max_connections_default() -> u32 {
+    10
 }
 
 fn migrations_dir_default() -> String {

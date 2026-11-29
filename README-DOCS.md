@@ -60,7 +60,13 @@ type = "sqlite"
 file = "/path/to/db.sqlite3"     # empty string = shared in-memory DB; relative paths resolve against config file dir
 migrations_dir = "migrations"    # path to folder with migrations files: <version>_<description>.sql
 create_db = true                 # create DB if missing
-wal = true                       # enable WAL mode
+journal_mode = "wal"             # required for file DB; "delete"|"truncate"|"persist"|"memory"|"wal"|"off"
+synchronous = ""                 # sqlite synchronous mode: "off"|"normal"|"full"|"extra" ("" = enum default FULL)
+busy_timeout = 5000              # busy timeout in ms (0 = default 5000)
+read_only = false                # open DB read-only (default false)
+shared_cache = false             # SQLite shared-cache mode (default false)
+cache_size = -2048               # SQLite cache_size: negative = KiB, positive = pages (0 = default -2048)
+max_connections = 10             # pool size for this storage (default 10)
 ```
 
 **Important Note!** SQL migration files must follow sqlx migrator rules.
