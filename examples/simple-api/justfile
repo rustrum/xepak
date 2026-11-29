@@ -3,14 +3,14 @@
 # Override the server URL:
 #   just server=http://localhost:9090 list_notes
 
-server := env_var_or_default("XEPAK_SERVER", "http://localhost:8080")
+server := env_var_or_default("XEPAK_SERVER", "http://127.0.0.1:8080")
 
 # Run the Xepak server with this example.
 run:
     cargo run --bin xepak --release -- -l warn ./xepak.toml
 
 # Run server on a particular CPU core using `taskset`
-run_on_core core="0":
+run-on-core core="0":
    taskset -c {{core}}  cargo run --bin xepak --release -- -l warn ./xepak.toml
 
 # Remove the local example database.
@@ -20,7 +20,7 @@ clean:
     echo "Cleaned up local database directory."
 
 # Create a note.
-add_note title content:
+add-note title content:
     #!/usr/bin/env sh
     payload=$(jq -n \
       --arg title {{quote(title)}} \
@@ -32,46 +32,46 @@ add_note title content:
       -d "$payload" | jq
 
 # Get one note by id.
-get_note id:
+get-note id:
     @curl -sS "{{server}}/note/{{id}}" | jq
 
 # List notes with pagination.
-list_notes limit="50" offset="0":
+list-notes limit="50" offset="0":
     @curl -sS "{{server}}/note/list?limit={{limit}}&offset={{offset}}" | jq
 
 # Search notes by keyword in title or content.
-search_notes query limit="50" offset="0":
+search-notes query limit="50" offset="0":
     @curl -sS --get "{{server}}/note/search" \
       --data-urlencode "query={{query}}" \
       --data-urlencode "limit={{limit}}" \
       --data-urlencode "offset={{offset}}" | jq
 
 # Delete a note by id.
-delete_note id:
+delete-note id:
     @curl -sS -X DELETE "{{server}}/note/delete/{{id}}" | jq
 
 # Truncate WAL
-wal_truncate:
+wal-truncate:
     @curl -sS "{{server}}/wal/truncate" | jq
 
 # Run load tests for LUA data endpoint
-load_test_ldata request_total="10000":
+load-test-ldata request_total="10000":
     just _load_test ./oha/lua-data.txt {{request_total}} {{server}}
 
 # Run load tests for LUA add endpoint
-load_test_ladd request_total="10000":
+load-test-ladd request_total="10000":
     just _load_test ./oha/lua-add.txt {{request_total}} {{server}}
 
 # Run load tests for LUA get note endpoint (require at least 1000 DB records)
-load_test_lget request_total="10000":
+load-test-lget request_total="10000":
     just _load_test ./oha/lua-note.txt {{request_total}} {{server}}
 
 # Run load tests for add endpoint
-load_test_add request_total="10000":
+load-test-add request_total="10000":
     just _load_test ./oha/note-add.txt {{request_total}} {{server}}
 
 # Run load tests for simple get endpoint (require at least 1000 DB records)
-load_test_get request_total="10000":
+load-test-get request_total="10000":
     just _load_test ./oha/note-get.txt {{request_total}} {{server}}
 
 # Internal helper: substitute the `__XEPAK_SERVER__` placeholder in an oha URL
@@ -88,5 +88,31 @@ _load_test url_file request_total server_url:
     # `@` as the sed delimiter avoids issues with `/` in the server URL.
     sed "s@__XEPAK_SERVER__@{{server_url}}@g" "$src" > "$tmp"
 
-    oha -n {{request_total}} --urls-from-file "$tmp"
+    # warm up
+    oha --burst-delay 1s --burst-rate 15 -c 100 -n 30 --urls-from-file "$tmp"  > /dev/null
+    # actual test
+    oha -c 200 -n {{request_total}} --urls-from-file "$tmp"
+
+cpu-cores:
+    #!/bin/bash
+
+    echo "Physical Core -> Logical CPUs (Threads)"
+    echo "---------------------------------------"
+
+    lscpu -p=CPU,CORE,SOCKET | grep -v '^#' | awk -F',' '
+    {
+        key = "Socket " $3 ", Core " $2
+        if (cpus[key] == "") {
+            cpus[key] = $1
+            order[++n] = key
+        } else {
+            cpus[key] = cpus[key] ", " $1
+        }
+    }
+    END {
+        for (i = 1; i <= n; i++) {
+            k = order[i]
+            printf "%-18s -> %s\n", k, cpus[k]
+        }
+    }'
 

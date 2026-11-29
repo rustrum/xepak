@@ -9,6 +9,7 @@
 
 ## Fixes
 
+Remove sqlite shared_cache option - guess this flag is obsolete and not recomended for usage (should check sources).
 Bump `sqlx` when it will be ready to fix SQLite related CVE.
 
 ## Pre-processors ordering
