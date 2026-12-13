@@ -9,10 +9,6 @@ server := env_var_or_default("XEPAK_SERVER", "http://127.0.0.1:8080")
 run:
     cargo run --bin xepak --release -- -l warn ./xepak.toml
 
-# Run server on a particular CPU core using `taskset`
-run-on-core core="0":
-   taskset -c {{core}}  cargo run --bin xepak --release -- -l warn ./xepak.toml
-
 # Remove the local example database.
 clean:
     #!/usr/bin/env sh
@@ -54,25 +50,25 @@ delete-note id:
 wal-truncate:
     @curl -sS "{{server}}/wal/truncate" | jq
 
-# Run load tests for LUA data endpoint
-load-test-ldata request_total="10000":
-    just _load_test ./oha/lua-data.txt {{request_total}} {{server}}
+# Run load tests for add endpoint
+load-test-add request_total="20000":
+    just _load_test ./oha/note-add.txt {{request_total}} {{server}}
 
 # Run load tests for LUA add endpoint
-load-test-ladd request_total="10000":
+load-test-ladd request_total="20000":
     just _load_test ./oha/lua-add.txt {{request_total}} {{server}}
 
 # Run load tests for LUA get note endpoint (require at least 1000 DB records)
-load-test-lget request_total="10000":
+load-test-lget request_total="30000":
     just _load_test ./oha/lua-note.txt {{request_total}} {{server}}
 
-# Run load tests for add endpoint
-load-test-add request_total="10000":
-    just _load_test ./oha/note-add.txt {{request_total}} {{server}}
-
 # Run load tests for simple get endpoint (require at least 1000 DB records)
-load-test-get request_total="10000":
+load-test-get request_total="30000":
     just _load_test ./oha/note-get.txt {{request_total}} {{server}}
+
+# Run load tests for LUA data endpoint
+load-test-ldata request_total="50000":
+    just _load_test ./oha/lua-data.txt {{request_total}} {{server}}
 
 # Internal helper: substitute the `__XEPAK_SERVER__` placeholder in an oha URL
 # file with the effective server URL, write it to a temp file and run oha.
@@ -93,7 +89,12 @@ _load_test url_file request_total server_url:
     # actual test
     oha -c 200 -n {{request_total}} --urls-from-file "$tmp"
 
-cpu-cores:
+# Run on linux on selected CPU vCores via `taskset`
+linux-run-vcore core:
+   taskset -c {{core}}  cargo run --bin xepak --release -- -l warn ./xepak.toml
+
+# List linux CPU vCores and group them by physical CPU cores
+linux-cpu-cores:
     #!/bin/bash
 
     echo "Physical Core -> Logical CPUs (Threads)"
