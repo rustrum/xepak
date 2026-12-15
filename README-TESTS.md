@@ -1,8 +1,11 @@
 # Xepak performance
 
-There are no plans to build an uber tests suite or compare Xepak with pure Rust+DB app performance etc.
-Actually I do not really care about storage and DB performance at all.
-My tests are just a ballpark estimation of how Xepak performs as an intermediate layer.
+There are no plans to build an uber tests suite or compare Xepak with native Rust+DB app performance or other apps.
+Xepak is not a DB engine. Possible overhead is all what matters not a network/DB/SQL query/Storage performance.
+Latency, percentiles and other stuff is out of scope here considering fast rps rate.
+
+Current tests are simple generic estimation of how Xepak performs as an intermediate layer.
+You can launch this tests on your hardware to get reasonable metrics for your particular setup.
 
 If current tests numers look decent to you then Xepak could fit your needs.
 
@@ -63,30 +66,36 @@ in order to provide reasonable data set.
 
 Let's look closely at the most weird observations.
 
+**Localhost performance**
+
+Localhost calls on linux are going via "shortcuts" and not passing through full network stack.
+Which in some scenarios gives significant performance boost.
+
+So you can have a public UI app that speaks with Xepak via localhost only and do not bother about HTTP calls overhead.
+
 **Inserts are faster than selects**
 
 Such tendency visible on slow CPUs or a single core/thread runners.
-Assuming that writing data to WAL requre less CPU than retreiving it and decoding.
+For some reasons writing SQLite data with WAL requre less CPU than retreiving it and decoding.
 With more CPU power retreiving data becoming faster than inserting.
 
 **Hundred of thousands req/sec on localhost!**
 
-The test itself is a simple data convertion `Input -> internal value -> Lua VM -> Internal value -> Output`.
-Guess this is where Lua JIT optimization shines.
-So basically it tells us how small Lua VM overhead is.
+Yes it is possible for simple scenario that does not toch DB engine: `Input -> internal value -> Lua VM -> Internal value -> Output`.
+This is where Lua optimization come into play.
+These results tells us how small Lua VM overhead is.
 
 **HDD is faster than SSD**
 
 This finding was a very surprising for me.
-I think that reason behind this is that HDD has 128Mb cache while test DB was about 30Mb.
+I think that reason behind this is that HDD has 128Mb cache while test DB for this setup was much smaller.
 Considering that there was no other task consuming HDD it's cache was utilized only for tests.
-It would require very smart test suite to deal with it.
 
 **(O_o) microSD what?**
 
 Yea, it looks like SD card from Raspberry Pi is performing as good as SSD on a fast CPU.
-Write results are not stable because SD card could stuck a little during tests.
-It could be related to the small DB footprint (800Mb on SD card).
-And selects are not so random. I query from the first thousands records.
+Looks like OS level cache works good here.
+BTW write tests not providing stable results - SD card could stuck a little during inserts.
+Moreover selects are not so random. I query from the first thousands records.
 But anyway we are not testing DB capabilities here but Xepak overhead.
 
